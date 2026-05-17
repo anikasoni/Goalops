@@ -1,0 +1,231 @@
+// prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  EMPLOYEE
+  MANAGER
+  ADMIN
+}
+
+enum GoalSheetStatus {
+  DRAFT
+  SUBMITTED
+  RETURNED
+  APPROVED
+  LOCKED
+}
+
+enum UomType {
+  NUMERIC
+  PERCENT
+  TIMELINE
+  ZERO
+}
+
+enum Direction {
+  MIN // higher-is-better (Sales)
+  MAX // lower-is-better (TAT/Cost)
+  TIMELINE
+  ZERO
+}
+
+enum Quarter {
+  Q1
+  Q2
+  Q3
+  Q4
+}
+
+enum AchievementStatus {
+  NOT_STARTED
+  ON_TRACK
+  COMPLETED
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  TEAMS
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  READ
+}
+
+enum EscalationStatus {
+  OPEN
+  ESCALATED
+  RESOLVED
+}
+
+model User {
+  id             String     @id @default(cuid())
+  name           String
+  email          String     @unique
+  password       String
+  role           Role
+  department     String
+  managerId      String?
+  manager        User?      @relation("ManagerReports", fields: [managerId], references: [id])
+  reports        User[]     @relation("ManagerReports")
+  entraObjectId  String?    // bonus: Entra-ready
+  entraGroup     String?
+  goalSheets     GoalSheet[] @relation("EmployeeSheets")
+  managedSheets  GoalSheet[] @relation("ManagerSheets")
+  checkIns       CheckIn[]
+  notifications  Notification[]
+  auditLogs      AuditLog[]
+  createdAt      DateTime   @default(now())
+}
+
+model Cycle {
+  id         String      @id @default(cuid())
+  name       String
+  year       Int
+  phase      String      // "GOAL_SETTING", "Q1", "Q2", "Q3", "Q4"
+  opensAt    DateTime
+  closesAt   DateTime
+  isActive   Boolean     @default(false)
+  goalSheets GoalSheet[]
+  createdAt  DateTime    @default(now())
+}
+
+model GoalSheet {
+  id          String          @id @default(cuid())
+  employeeId  String
+  employee    User            @relation("EmployeeSheets", fields: [employeeId], references: [id])
+  managerId   String
+  manager     User            @relation("ManagerSheets", fields: [managerId], references: [id])
+  cycleId     String
+  cycle       Cycle           @relation(fields: [cycleId], references: [id])
+  status      GoalSheetStatus @default(DRAFT)
+  goals       Goal[]
+  checkIns    CheckIn[]
+  submittedAt DateTime?
+  approvedAt  DateTime?
+  lockedAt    DateTime?
+  returnedReason String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+model Goal {
+  id             String       @id @default(cuid())
+  goalSheetId    String
+  goalSheet      GoalSheet    @relation(fields: [goalSheetId], references: [id], onDelete: Cascade)
+  thrustArea     String
+  title          String
+  description    String
+  uomType        UomType
+  direction      Direction
+  target         Float
+  weightage      Float
+  isShared       Boolean      @default(false)
+  sharedGoalId   String?
+  sharedGoal     SharedGoal?  @relation(fields: [sharedGoalId], references: [id])
+  isPrimaryOwner Boolean      @default(false)
+  locked         Boolean      @default(false)
+  achievements   Achievement[]
+  createdAt      DateTime     @default(now())
+}
+
+model SharedGoal {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  thrustArea  String
+  target      Float
+  uomType     UomType
+  direction   Direction
+  department  String
+  ownerId     String   // primary owner user id
+  goals       Goal[]   // linked individual copies
+  createdAt   DateTime @default(now())
+}
+
+model Achievement {
+  id            String            @id @default(cuid())
+  goalId        String
+  goal          Goal              @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  quarter       Quarter
+  actual        Float
+  status        AchievementStatus @default(NOT_STARTED)
+  progressScore Float             @default(0)
+  updatedBy     String
+  updatedAt     DateTime          @updatedAt
+  createdAt     DateTime          @default(now())
+
+  @@unique([goalId, quarter])
+}
+
+model CheckIn {
+  id          String    @id @default(cuid())
+  goalSheetId String
+  goalSheet   GoalSheet @relation(fields: [goalSheetId], references: [id], onDelete: Cascade)
+  quarter     Quarter
+  managerId   String
+  manager     User      @relation(fields: [managerId], references: [id])
+  comment     String
+  completedAt DateTime  @default(now())
+
+  @@unique([goalSheetId, quarter])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  actor      User     @relation(fields: [actorId], references: [id])
+  action     String
+  entityType String
+  entityId   String
+  oldValue   String?
+  newValue   String?
+  reason     String?
+  createdAt  DateTime @default(now())
+}
+
+model Notification {
+  id          String              @id @default(cuid())
+  recipientId String
+  recipient   User                @relation(fields: [recipientId], references: [id])
+  eventType   String
+  channel     NotificationChannel @default(IN_APP)
+  title       String
+  message     String
+  deepLink    String?
+  status      NotificationStatus  @default(PENDING)
+  createdAt   DateTime            @default(now())
+}
+
+model EscalationRule {
+  id                    String   @id @default(cuid())
+  ruleType              String   // "GOAL_NOT_SUBMITTED", "APPROVAL_PENDING", "CHECKIN_INCOMPLETE"
+  description           String
+  thresholdDays         Int
+  firstEscalationRole   Role
+  secondEscalationRole  Role
+  active                Boolean  @default(true)
+  logs                  EscalationLog[]
+  createdAt             DateTime @default(now())
+}
+
+model EscalationLog {
+  id            String           @id @default(cuid())
+  ruleId        String
+  rule          EscalationRule   @relation(fields: [ruleId], references: [id])
+  employeeId    String
+  employeeName  String
+  issue         String
+  escalatedTo   String
+  status        EscalationStatus @default(OPEN)
+  createdAt     DateTime         @default(now())
+}
