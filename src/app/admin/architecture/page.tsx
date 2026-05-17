@@ -1,6 +1,6 @@
 // src/app/admin/architecture/page.tsx
 import Shell from '@/components/Shell';
-import ArchitectureDiagram from './ArchitectureDiagram';
+import ArchitectureDiagram from '@/components/ArchitectureDiagram';
 
 export default function AdminArchitecture() {
   return (
