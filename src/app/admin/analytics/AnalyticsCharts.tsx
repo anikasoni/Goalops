@@ -97,12 +97,13 @@ export default function AnalyticsCharts({
                 <CartesianGrid strokeDasharray="3 3" stroke={tokens.grid} />
                 <XAxis dataKey="department" tick={{ fontSize: 12, fill: tokens.tick }} stroke={tokens.grid} />
                 <YAxis domain={[0, 100]} tick={{ fontSize: 12, fill: tokens.tick }} unit="%" stroke={tokens.grid} />
-                <Tooltip
-                  contentStyle={tooltipStyle}
-                  formatter={(value: any, name: string) =>
-                    name === 'avgProgress' ? [`${value}%`, 'Weighted progress'] : [value, name]
-                  }
-                />
+                  <Tooltip
+  contentStyle={tooltipStyle}
+  formatter={(value, name) => [
+    name === 'avgProgress' ? `${value}%` : value,
+    String(name ?? '')
+  ]}
+/>
                 <Legend wrapperStyle={{ color: tokens.tick, fontSize: 12 }} />
                 <Bar dataKey="avgProgress" name="Weighted progress" fill={tokens.primary} radius={[6, 6, 0, 0]} />
               </BarChart>

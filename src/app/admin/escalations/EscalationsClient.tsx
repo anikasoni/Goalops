@@ -25,7 +25,7 @@ export default function EscalationsClient({ rules, logs }: { rules: any[]; logs:
 
   async function saveRule(id: string) {
     setBusy(true);
-    const res = await fetch('/api/admin/escalations/rule', {
+    const res = await fetch('app/api/admin/escalations/rule', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, thresholdDays: editing[id] })
